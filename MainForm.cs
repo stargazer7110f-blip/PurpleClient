@@ -151,7 +151,7 @@ public sealed class MainForm : Form
     {
         if (testScene == null || testScene.IsDisposed)
         {
-            testScene = new TestSceneForm();
+            testScene = new TestSceneForm(key => switches.TryGetValue(key, out var cb) && cb.Checked, key => sliders.TryGetValue(key, out var bar) ? bar.Value : 75);
             testScene.FormClosed += (_, _) => testScene = null;
             testScene.Show(this);
         }
