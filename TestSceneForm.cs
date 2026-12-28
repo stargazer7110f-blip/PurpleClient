@@ -19,7 +19,7 @@ public sealed class TestSceneForm : Form
         MinimumSize = new Size(640, 420);
         BackColor = Color.FromArgb(17, 13, 27);
         DoubleBuffered = true;
-        refresh.Tick += (_, _) => { phase += 0.035f; Invalidate(); };
+        refresh.Tick += (_, _) => { phase += isEnabled("Speed hack") ? 0.12f : 0.035f; Invalidate(); };
         refresh.Start();
         FormClosed += (_, _) => refresh.Stop();
     }
@@ -51,7 +51,8 @@ public sealed class TestSceneForm : Form
         using var cyanFill = new SolidBrush(Color.FromArgb((int)(opacity * 28), 76, 213, 230));
         using var textBrush = new SolidBrush(Color.FromArgb(alpha, 230, 220, 245));
 
-        var p1 = new Rectangle(175 + (int)(Math.Sin(phase) * 22), 170, 72, 132);
+        var flyOffset = isEnabled("Fly hack") ? (int)(Math.Sin(phase * 2) * 34) : 0;
+        var p1 = new Rectangle(175 + (int)(Math.Sin(phase) * 22), 170 - flyOffset, 72, 132);
         var p2 = new Rectangle(455 + (int)(Math.Cos(phase * 0.8) * 18), 205, 72, 132);
         if (isEnabled("Player ESP"))
         {
@@ -67,6 +68,22 @@ public sealed class TestSceneForm : Form
         {
             g.DrawString("12.4 m", smallFont, textBrush, p1.X, p1.Bottom + 4);
             g.DrawString("21.8 m", smallFont, textBrush, p2.X, p2.Bottom + 4);
+        }
+        if (isEnabled("NoClip"))
+        {
+            using var ghostPen = new Pen(Color.FromArgb(alpha, 92, 224, 190), 2) { DashPattern = new float[] { 5, 4 } };
+            g.DrawLine(ghostPen, 80, 390, 740, 390);
+            g.DrawString("NOCLIP PATH — SANDBOX", smallFont, Brushes.MediumAquamarine, 84, 370);
+        }
+        if (isEnabled("Fly hack"))
+            g.DrawString("FLIGHT DEMO", smallFont, Brushes.MediumPurple, p1.X - 5, p1.Bottom + 18);
+        if (isEnabled("Teleport"))
+        {
+            using var marker = new Pen(Color.FromArgb(alpha, 255, 190, 85), 2) { DashPattern = new float[] { 4, 3 } };
+            g.DrawEllipse(marker, 700, 360, 38, 38);
+            g.DrawLine(marker, 719, 350, 719, 408);
+            g.DrawLine(marker, 690, 379, 748, 379);
+            g.DrawString("TELEPORT MARKER", smallFont, Brushes.Gold, 660, 405);
         }
         if (isEnabled("Neighbor ESP"))
         {
