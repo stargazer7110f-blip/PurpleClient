@@ -10,6 +10,7 @@ public sealed class MainForm : Form
     private readonly Color accent = Color.FromArgb(166, 91, 255);
     private readonly string settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PurpleClient", "settings.json");
     private readonly Dictionary<string, CheckBox> switches = new();
+    private readonly Dictionary<string, TrackBar> sliders = new();
     private Point dragOffset;
     private bool dragging;
 
@@ -68,6 +69,10 @@ public sealed class MainForm : Form
         AddSwitch(movement, "NoClip", "Collision toggle (preview)", ref y);
         AddSwitch(movement, "Fly hack", "Flight toggle (preview)", ref y);
         AddSwitch(movement, "Teleport", "Teleport control (preview)", ref y);
+        y += 12;
+        var preferences = AddSection(content, "LOCAL UI PREFERENCES", ref y);
+        AddSlider(preferences, "Highlight opacity", 10, 100, 75, "%", ref y);
+        AddSlider(preferences, "Label size", 8, 24, 12, "px", ref y);
         var footer = new Label { Text = "PURPLE THEME  •  SETTINGS SAVE LOCALLY", ForeColor = Color.FromArgb(126, 109, 146), Font = new Font("Segoe UI", 8, FontStyle.Bold), AutoSize = true, Location = new Point(24, y + 18) };
         content.Controls.Add(footer);
         Controls.Add(content);
@@ -89,17 +94,45 @@ public sealed class MainForm : Form
         var title = new Label { Text = key, ForeColor = Color.White, Font = new Font("Segoe UI", 9, FontStyle.Bold), Location = new Point(13, 4), AutoSize = true };
         var desc = new Label { Text = description, ForeColor = Color.FromArgb(151, 137, 169), Font = new Font("Segoe UI", 7), Location = new Point(14, 23), AutoSize = true };
         var cb = new CheckBox { Appearance = Appearance.Button, Text = "OFF", TextAlign = ContentAlignment.MiddleCenter, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(54, 43, 66), ForeColor = Color.FromArgb(194, 180, 209), Font = new Font("Segoe UI", 7, FontStyle.Bold), Size = new Size(55, 27), Location = new Point(450, 8), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-        cb.FlatAppearance.BorderSize = 0; cb.CheckedChanged += (_, _) => { cb.Text = cb.Checked ? "ON" : "OFF"; cb.BackColor = cb.Checked ? accent : Color.FromArgb(54, 43, 66); cb.ForeColor = Color.White; };
+        cb.FlatAppearance.BorderSize = 0; cb.CheckedChanged += (_, _) => { cb.Text = cb.Checked ? "ON" : "OFF"; cb.BackColor = cb.Checked ? accent : Color.FromArgb(54, 43, 66); cb.ForeColor = Color.White; SaveSettings(false); };
         switches[key] = cb; row.Controls.AddRange(new Control[] { title, desc, cb }); parent.Controls.Add(row); y += 47;
+    }
+
+    private void AddSlider(Panel parent, string key, int min, int max, int initial, string unit, ref int y)
+    {
+        var row = new Panel { Location = new Point(22, y), Width = 520, Height = 52, BackColor = Color.FromArgb(24, 19, 35), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+        var title = new Label { Text = key, ForeColor = Color.White, Font = new Font("Segoe UI", 9, FontStyle.Bold), Location = new Point(13, 5), AutoSize = true };
+        var value = new Label { Text = initial + unit, ForeColor = accent, Font = new Font("Segoe UI", 8, FontStyle.Bold), Location = new Point(475, 7), AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        var bar = new TrackBar { Minimum = min, Maximum = max, Value = initial, TickStyle = TickStyle.None, SmallChange = 1, LargeChange = 5, Location = new Point(8, 22), Size = new Size(500, 27), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+        bar.Scroll += (_, _) => { value.Text = bar.Value + unit; SaveSettings(false); };
+        sliders[key] = bar; row.Controls.AddRange(new Control[] { title, value, bar }); parent.Controls.Add(row); y += 56;
     }
 
     private void LoadSettings()
     {
-        try { if (!File.Exists(settingsPath)) return; var data = JsonSerializer.Deserialize<Dictionary<string, bool>>(File.ReadAllText(settingsPath)); if (data == null) return; foreach (var kv in data) if (switches.TryGetValue(kv.Key, out var cb)) cb.Checked = kv.Value; } catch { }
+        try
+        {
+            if (!File.Exists(settingsPath)) return;
+            using var doc = JsonDocument.Parse(File.ReadAllText(settingsPath));
+            if (doc.RootElement.TryGetProperty("Switches", out var savedSwitches))
+                foreach (var item in savedSwitches.EnumerateObject())
+                    if (switches.TryGetValue(item.Name, out var cb) && (item.Value.ValueKind == JsonValueKind.True || item.Value.ValueKind == JsonValueKind.False)) cb.Checked = item.Value.GetBoolean();
+            if (doc.RootElement.TryGetProperty("Sliders", out var savedSliders))
+                foreach (var item in savedSliders.EnumerateObject())
+                    if (sliders.TryGetValue(item.Name, out var bar) && item.Value.TryGetInt32(out int v)) bar.Value = Math.Clamp(v, bar.Minimum, bar.Maximum);
+        }
+        catch { }
     }
-    private void SaveSettings()
+    private void SaveSettings(bool showMessage = true)
     {
-        try { Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!); File.WriteAllText(settingsPath, JsonSerializer.Serialize(switches.ToDictionary(x => x.Key, x => x.Value.Checked), new JsonSerializerOptions { WriteIndented = true })); MessageBox.Show("Settings saved.", "PurpleClient", MessageBoxButtons.OK, MessageBoxIcon.Information); } catch (Exception ex) { MessageBox.Show(ex.Message, "Save error"); }
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
+            var data = new { Switches = switches.ToDictionary(x => x.Key, x => x.Value.Checked), Sliders = sliders.ToDictionary(x => x.Key, x => x.Value.Value) };
+            File.WriteAllText(settingsPath, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
+            if (showMessage) MessageBox.Show("Settings saved.", "PurpleClient", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex) { if (showMessage) MessageBox.Show(ex.Message, "Save error"); }
     }
     private void StartDrag(object? s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) { dragging = true; dragOffset = e.Location; } }
     private void DragWindow(object? s, MouseEventArgs e) { if (dragging) { var p = PointToScreen(e.Location); Location = new Point(p.X - dragOffset.X, p.Y - dragOffset.Y); } }
