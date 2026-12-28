@@ -71,10 +71,10 @@ public sealed class MainForm : Form
         AddSwitch(content, "Item boxes", "Draw boxes around items", ref y);
         y += 12;
         var movement = AddSection(content, "MOVEMENT", ref y);
-        AddSwitch(content, "Speed hack", "Movement speed control (preview)", ref y);
-        AddSwitch(content, "NoClip", "Collision toggle (preview)", ref y);
-        AddSwitch(content, "Fly hack", "Flight toggle (preview)", ref y);
-        AddSwitch(content, "Teleport", "Teleport control (preview)", ref y);
+        AddSwitch(content, "Speed hack", "Speed up demo motion in test scene", ref y);
+        AddSwitch(content, "NoClip", "Show a ghost path in test scene", ref y);
+        AddSwitch(content, "Fly hack", "Animate the demo player vertically", ref y);
+        AddSwitch(content, "Teleport", "Show a destination marker in test scene", ref y);
         y += 12;
         var preferences = AddSection(content, "LOCAL UI PREFERENCES", ref y);
         AddSlider(content, "Highlight opacity", 10, 100, 75, "%", ref y);
