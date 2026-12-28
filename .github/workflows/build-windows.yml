@@ -13,11 +13,19 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: Publish
-        run: dotnet publish PurpleClient.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-      - name: Upload EXE
+      - name: Publish self-contained (no runtime required)
+        run: dotnet publish PurpleClient.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/self-contained
+      - name: Upload self-contained EXE
         uses: actions/upload-artifact@v4
         with:
-          name: PurpleClient-Windows-x64
-          path: bin/Release/net8.0-windows/win-x64/publish/PurpleClient.exe
+          name: PurpleClient-Windows-x64-Full
+          path: publish/self-contained/PurpleClient.exe
+          if-no-files-found: error
+      - name: Publish lightweight (requires .NET 8 Desktop Runtime)
+        run: dotnet publish PurpleClient.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish/lightweight
+      - name: Upload lightweight EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: PurpleClient-Windows-x64-Lite
+          path: publish/lightweight/PurpleClient.exe
           if-no-files-found: error
