@@ -1,0 +1,106 @@
+using System.Drawing.Drawing2D;
+using System.Text.Json;
+
+namespace PurpleClient;
+
+public sealed class MainForm : Form
+{
+    private readonly Color bg = Color.FromArgb(17, 13, 27);
+    private readonly Color panel = Color.FromArgb(29, 22, 43);
+    private readonly Color accent = Color.FromArgb(166, 91, 255);
+    private readonly string settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PurpleClient", "settings.json");
+    private readonly Dictionary<string, CheckBox> switches = new();
+    private Point dragOffset;
+    private bool dragging;
+
+    public MainForm()
+    {
+        Text = "PurpleClient";
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.CenterScreen;
+        ClientSize = new Size(760, 610);
+        MinimumSize = new Size(700, 540);
+        BackColor = bg;
+        DoubleBuffered = true;
+        BuildUi();
+        LoadSettings();
+        MouseDown += StartDrag; MouseMove += DragWindow; MouseUp += (_, _) => dragging = false;
+    }
+
+    private void BuildUi()
+    {
+        var header = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Color.FromArgb(24, 18, 36) };
+        header.MouseDown += StartDrag; header.MouseMove += DragWindow; header.MouseUp += (_, _) => dragging = false;
+        var logo = new Label { Text = "PURPLECLIENT", ForeColor = Color.White, Font = new Font("Segoe UI", 15, FontStyle.Bold), Location = new Point(22, 17), AutoSize = true };
+        var sub = new Label { Text = "SECRET NEIGHBOR  •  UI PREVIEW", ForeColor = Color.FromArgb(169, 151, 190), Font = new Font("Segoe UI", 8, FontStyle.Bold), Location = new Point(25, 41), AutoSize = true };
+        logo.MouseDown += StartDrag; logo.MouseMove += DragWindow; logo.MouseUp += (_, _) => dragging = false;
+        var close = new Button { Text = "×", FlatStyle = FlatStyle.Flat, ForeColor = Color.White, BackColor = Color.FromArgb(52, 35, 67), Font = new Font("Segoe UI", 17), Size = new Size(48, 42), Location = new Point(ClientSize.Width - 58, 10), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        close.FlatAppearance.BorderSize = 0; close.Click += (_, _) => Close();
+        var min = new Button { Text = "—", FlatStyle = FlatStyle.Flat, ForeColor = Color.White, BackColor = Color.FromArgb(52, 35, 67), Size = new Size(42, 42), Location = new Point(ClientSize.Width - 106, 10), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        min.FlatAppearance.BorderSize = 0; min.Click += (_, _) => WindowState = FormWindowState.Minimized;
+        header.Controls.AddRange(new Control[] { logo, sub, min, close }); Controls.Add(header);
+
+        var sidebar = new Panel { Dock = DockStyle.Left, Width = 178, BackColor = Color.FromArgb(22, 17, 33) };
+        var navTitle = new Label { Text = "CONFIGURATION", ForeColor = Color.FromArgb(144, 126, 164), Font = new Font("Segoe UI", 8, FontStyle.Bold), Location = new Point(18, 25), AutoSize = true };
+        var nav = new Label { Text = "◈  Visuals\n\n◈  Movement\n\n◈  Player list\n\n◈  Settings", ForeColor = Color.FromArgb(220, 207, 238), Font = new Font("Segoe UI", 10), Location = new Point(20, 58), AutoSize = true };
+        sidebar.Controls.AddRange(new Control[] { navTitle, nav }); Controls.Add(sidebar);
+
+        var content = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(22, 18, 22, 18), BackColor = bg };
+        var heading = new Label { Text = "Visuals & movement", ForeColor = Color.White, Font = new Font("Segoe UI", 17, FontStyle.Bold), AutoSize = true, Location = new Point(22, 18) };
+        var note = new Label { Text = "Feature switches are UI placeholders; no game process is accessed.", ForeColor = Color.FromArgb(164, 149, 183), Font = new Font("Segoe UI", 8), AutoSize = true, Location = new Point(24, 52) };
+        content.Controls.Add(heading); content.Controls.Add(note);
+        var y = 88;
+        var visual = AddSection(content, "PLAYER VISUALS", ref y);
+        AddSwitch(visual, "Player ESP", "Highlight player positions", ref y);
+        AddSwitch(visual, "Neighbor ESP", "Highlight the Neighbor", ref y);
+        AddSwitch(visual, "Player names", "Display player names", ref y);
+        AddSwitch(visual, "Player distance", "Show distance labels", ref y);
+        y += 12;
+        var items = AddSection(content, "ITEM ESP", ref y);
+        AddSwitch(items, "Item ESP", "Highlight nearby items", ref y);
+        AddSwitch(items, "Item names", "Display item names", ref y);
+        AddSwitch(items, "Item distance", "Show distance to items", ref y);
+        AddSwitch(items, "Item rarity", "Display rarity labels", ref y);
+        AddSwitch(items, "Item boxes", "Draw boxes around items", ref y);
+        y += 12;
+        var movement = AddSection(content, "MOVEMENT", ref y);
+        AddSwitch(movement, "Speed hack", "Movement speed control (preview)", ref y);
+        AddSwitch(movement, "NoClip", "Collision toggle (preview)", ref y);
+        AddSwitch(movement, "Fly hack", "Flight toggle (preview)", ref y);
+        AddSwitch(movement, "Teleport", "Teleport control (preview)", ref y);
+        var footer = new Label { Text = "PURPLE THEME  •  SETTINGS SAVE LOCALLY", ForeColor = Color.FromArgb(126, 109, 146), Font = new Font("Segoe UI", 8, FontStyle.Bold), AutoSize = true, Location = new Point(24, y + 18) };
+        content.Controls.Add(footer);
+        Controls.Add(content);
+        var save = new Button { Text = "SAVE SETTINGS", FlatStyle = FlatStyle.Flat, BackColor = accent, ForeColor = Color.White, Font = new Font("Segoe UI", 9, FontStyle.Bold), Size = new Size(130, 34), Location = new Point(ClientSize.Width - 155, ClientSize.Height - 49), Anchor = AnchorStyles.Bottom | AnchorStyles.Right };
+        save.FlatAppearance.BorderSize = 0; save.Click += (_, _) => SaveSettings();
+        Controls.Add(save); save.BringToFront();
+    }
+
+    private Panel AddSection(Panel parent, string title, ref int y)
+    {
+        var p = new Panel { Location = new Point(22, y), Width = 520, Height = 46, BackColor = panel, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+        var l = new Label { Text = title, ForeColor = accent, Font = new Font("Segoe UI", 8, FontStyle.Bold), Location = new Point(14, 14), AutoSize = true };
+        p.Controls.Add(l); parent.Controls.Add(p); y += 52; return p;
+    }
+
+    private void AddSwitch(Panel parent, string key, string description, ref int y)
+    {
+        var row = new Panel { Location = new Point(22, y), Width = 520, Height = 43, BackColor = Color.FromArgb(24, 19, 35), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+        var title = new Label { Text = key, ForeColor = Color.White, Font = new Font("Segoe UI", 9, FontStyle.Bold), Location = new Point(13, 4), AutoSize = true };
+        var desc = new Label { Text = description, ForeColor = Color.FromArgb(151, 137, 169), Font = new Font("Segoe UI", 7), Location = new Point(14, 23), AutoSize = true };
+        var cb = new CheckBox { Appearance = Appearance.Button, Text = "OFF", TextAlign = ContentAlignment.MiddleCenter, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(54, 43, 66), ForeColor = Color.FromArgb(194, 180, 209), Font = new Font("Segoe UI", 7, FontStyle.Bold), Size = new Size(55, 27), Location = new Point(450, 8), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        cb.FlatAppearance.BorderSize = 0; cb.CheckedChanged += (_, _) => { cb.Text = cb.Checked ? "ON" : "OFF"; cb.BackColor = cb.Checked ? accent : Color.FromArgb(54, 43, 66); cb.ForeColor = Color.White; };
+        switches[key] = cb; row.Controls.AddRange(new Control[] { title, desc, cb }); parent.Controls.Add(row); y += 47;
+    }
+
+    private void LoadSettings()
+    {
+        try { if (!File.Exists(settingsPath)) return; var data = JsonSerializer.Deserialize<Dictionary<string, bool>>(File.ReadAllText(settingsPath)); if (data == null) return; foreach (var kv in data) if (switches.TryGetValue(kv.Key, out var cb)) cb.Checked = kv.Value; } catch { }
+    }
+    private void SaveSettings()
+    {
+        try { Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!); File.WriteAllText(settingsPath, JsonSerializer.Serialize(switches.ToDictionary(x => x.Key, x => x.Value.Checked), new JsonSerializerOptions { WriteIndented = true })); MessageBox.Show("Settings saved.", "PurpleClient", MessageBoxButtons.OK, MessageBoxIcon.Information); } catch (Exception ex) { MessageBox.Show(ex.Message, "Save error"); }
+    }
+    private void StartDrag(object? s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) { dragging = true; dragOffset = e.Location; } }
+    private void DragWindow(object? s, MouseEventArgs e) { if (dragging) { var p = PointToScreen(e.Location); Location = new Point(p.X - dragOffset.X, p.Y - dragOffset.Y); } }
+}
