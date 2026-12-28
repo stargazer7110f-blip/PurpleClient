@@ -13,6 +13,7 @@ public sealed class MainForm : Form
     private readonly Dictionary<string, TrackBar> sliders = new();
     private Point dragOffset;
     private bool dragging;
+    private bool loadingSettings;
     private Keys sceneHotkey = Keys.F6;
     private TestSceneForm? testScene;
     private Button? sceneButton;
@@ -104,7 +105,7 @@ public sealed class MainForm : Form
         var title = new Label { Text = key, ForeColor = Color.White, Font = new Font("Segoe UI", 9, FontStyle.Bold), Location = new Point(13, 4), AutoSize = true };
         var desc = new Label { Text = description, ForeColor = Color.FromArgb(151, 137, 169), Font = new Font("Segoe UI", 7), Location = new Point(14, 23), AutoSize = true };
         var cb = new CheckBox { Appearance = Appearance.Button, Text = "OFF", TextAlign = ContentAlignment.MiddleCenter, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(54, 43, 66), ForeColor = Color.FromArgb(194, 180, 209), Font = new Font("Segoe UI", 7, FontStyle.Bold), Size = new Size(55, 27), Location = new Point(450, 8), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-        cb.FlatAppearance.BorderSize = 0; cb.CheckedChanged += (_, _) => { cb.Text = cb.Checked ? "ON" : "OFF"; cb.BackColor = cb.Checked ? accent : Color.FromArgb(54, 43, 66); cb.ForeColor = Color.White; SaveSettings(false); };
+        cb.FlatAppearance.BorderSize = 0; cb.CheckedChanged += (_, _) => { cb.Text = cb.Checked ? "ON" : "OFF"; cb.BackColor = cb.Checked ? accent : Color.FromArgb(54, 43, 66); cb.ForeColor = Color.White; if (!loadingSettings) SaveSettings(false); };
         switches[key] = cb; row.Controls.AddRange(new Control[] { title, desc, cb }); parent.Controls.Add(row); y += 47;
     }
 
@@ -114,12 +115,13 @@ public sealed class MainForm : Form
         var title = new Label { Text = key, ForeColor = Color.White, Font = new Font("Segoe UI", 9, FontStyle.Bold), Location = new Point(13, 5), AutoSize = true };
         var value = new Label { Text = initial + unit, ForeColor = accent, Font = new Font("Segoe UI", 8, FontStyle.Bold), Location = new Point(475, 7), AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Right };
         var bar = new TrackBar { Minimum = min, Maximum = max, Value = initial, TickStyle = TickStyle.None, SmallChange = 1, LargeChange = 5, Location = new Point(8, 22), Size = new Size(500, 27), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-        bar.Scroll += (_, _) => { value.Text = bar.Value + unit; SaveSettings(false); };
+        bar.Scroll += (_, _) => { value.Text = bar.Value + unit; if (!loadingSettings) SaveSettings(false); };
         sliders[key] = bar; row.Controls.AddRange(new Control[] { title, value, bar }); parent.Controls.Add(row); y += 56;
     }
 
     private void LoadSettings()
     {
+        loadingSettings = true;
         try
         {
             if (!File.Exists(settingsPath)) return;
@@ -134,13 +136,14 @@ public sealed class MainForm : Form
             UpdateHotkeyLabels();
         }
         catch { }
+        finally { loadingSettings = false; }
     }
     private void SaveSettings(bool showMessage = true)
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
-            var data = new { Switches = switches.ToDictionary(x => x.Key, x => x.Value.Checked), Sliders = sliders.ToDictionary(x => x.Key, x => x.Value.Value) };
+            var data = new { Switches = switches.ToDictionary(x => x.Key, x => x.Value.Checked), Sliders = sliders.ToDictionary(x => x.Key, x => x.Value.Value), SceneHotkey = sceneHotkey.ToString() };
             File.WriteAllText(settingsPath, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
             if (showMessage) MessageBox.Show("Settings saved.", "PurpleClient", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
