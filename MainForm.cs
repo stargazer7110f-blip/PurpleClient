@@ -15,6 +15,8 @@ public sealed class MainForm : Form
     private bool dragging;
     private Keys sceneHotkey = Keys.F6;
     private TestSceneForm? testScene;
+    private Button? sceneButton;
+    private Button? hotkeyButton;
 
     public MainForm()
     {
@@ -79,9 +81,11 @@ public sealed class MainForm : Form
         var footer = new Label { Text = "PURPLE THEME  •  SETTINGS SAVE LOCALLY", ForeColor = Color.FromArgb(126, 109, 146), Font = new Font("Segoe UI", 8, FontStyle.Bold), AutoSize = true, Location = new Point(24, y + 18) };
         content.Controls.Add(footer);
         Controls.Add(content);
-        var scene = new Button { Text = "OPEN TEST SCENE  [F6]", FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(52, 35, 67), ForeColor = Color.White, Font = new Font("Segoe UI", 8, FontStyle.Bold), Size = new Size(175, 34), Location = new Point(190, ClientSize.Height - 49), Anchor = AnchorStyles.Bottom | AnchorStyles.Right };
-        scene.FlatAppearance.BorderSize = 0; scene.Click += (_, _) => ToggleTestScene();
-        Controls.Add(scene);
+        sceneButton = new Button { Text = "OPEN TEST SCENE  [F6]", FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(52, 35, 67), ForeColor = Color.White, Font = new Font("Segoe UI", 8, FontStyle.Bold), Size = new Size(175, 34), Location = new Point(190, ClientSize.Height - 49), Anchor = AnchorStyles.Bottom | AnchorStyles.Right };
+        sceneButton.FlatAppearance.BorderSize = 0; sceneButton.Click += (_, _) => ToggleTestScene();
+        hotkeyButton = new Button { Text = "HOTKEY: F6", FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(42, 32, 54), ForeColor = Color.White, Font = new Font("Segoe UI", 8, FontStyle.Bold), Size = new Size(105, 34), Location = new Point(375, ClientSize.Height - 49), Anchor = AnchorStyles.Bottom | AnchorStyles.Right };
+        hotkeyButton.FlatAppearance.BorderSize = 0; hotkeyButton.Click += (_, _) => CycleSceneHotkey();
+        Controls.Add(sceneButton); Controls.Add(hotkeyButton);
         var save = new Button { Text = "SAVE SETTINGS", FlatStyle = FlatStyle.Flat, BackColor = accent, ForeColor = Color.White, Font = new Font("Segoe UI", 9, FontStyle.Bold), Size = new Size(130, 34), Location = new Point(ClientSize.Width - 155, ClientSize.Height - 49), Anchor = AnchorStyles.Bottom | AnchorStyles.Right };
         save.FlatAppearance.BorderSize = 0; save.Click += (_, _) => SaveSettings();
         Controls.Add(save); save.BringToFront();
@@ -127,6 +131,7 @@ public sealed class MainForm : Form
                 foreach (var item in savedSliders.EnumerateObject())
                     if (sliders.TryGetValue(item.Name, out var bar) && item.Value.TryGetInt32(out int v)) bar.Value = Math.Clamp(v, bar.Minimum, bar.Maximum);
             if (doc.RootElement.TryGetProperty("SceneHotkey", out var hotkey) && hotkey.ValueKind == JsonValueKind.String && Enum.TryParse<Keys>(hotkey.GetString(), out var parsed) && (parsed == Keys.F6 || parsed == Keys.F7 || parsed == Keys.F8)) sceneHotkey = parsed;
+            UpdateHotkeyLabels();
         }
         catch { }
     }
@@ -141,6 +146,19 @@ public sealed class MainForm : Form
         }
         catch (Exception ex) { if (showMessage) MessageBox.Show(ex.Message, "Save error"); }
     }
+    private void CycleSceneHotkey()
+    {
+        sceneHotkey = sceneHotkey == Keys.F6 ? Keys.F7 : sceneHotkey == Keys.F7 ? Keys.F8 : Keys.F6;
+        UpdateHotkeyLabels();
+        SaveSettings(false);
+    }
+
+    private void UpdateHotkeyLabels()
+    {
+        if (sceneButton != null) sceneButton.Text = $"OPEN TEST SCENE  [{sceneHotkey}]";
+        if (hotkeyButton != null) hotkeyButton.Text = $"HOTKEY: {sceneHotkey}";
+    }
+
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         if (keyData == sceneHotkey) { ToggleTestScene(); return true; }
