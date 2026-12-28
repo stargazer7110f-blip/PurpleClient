@@ -54,7 +54,7 @@ public sealed class MainForm : Form
 
         var content = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(22, 18, 22, 18), BackColor = bg };
         var heading = new Label { Text = "Visuals & movement", ForeColor = Color.White, Font = new Font("Segoe UI", 17, FontStyle.Bold), AutoSize = true, Location = new Point(22, 18) };
-        var note = new Label { Text = "Feature switches are UI placeholders; no game process is accessed.", ForeColor = Color.FromArgb(164, 149, 183), Font = new Font("Segoe UI", 8), AutoSize = true, Location = new Point(24, 52) };
+        var note = new Label { Text = "Controls affect the local mock scene only; no game process is accessed.", ForeColor = Color.FromArgb(164, 149, 183), Font = new Font("Segoe UI", 8), AutoSize = true, Location = new Point(24, 52) };
         content.Controls.Add(heading); content.Controls.Add(note);
         var y = 88;
         var visual = AddSection(content, "PLAYER VISUALS", ref y);
@@ -87,6 +87,9 @@ public sealed class MainForm : Form
         hotkeyButton = new Button { Text = "HOTKEY: F6", FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(42, 32, 54), ForeColor = Color.White, Font = new Font("Segoe UI", 8, FontStyle.Bold), Size = new Size(105, 34), Location = new Point(375, ClientSize.Height - 49), Anchor = AnchorStyles.Bottom | AnchorStyles.Right };
         hotkeyButton.FlatAppearance.BorderSize = 0; hotkeyButton.Click += (_, _) => CycleSceneHotkey();
         Controls.Add(sceneButton); Controls.Add(hotkeyButton);
+        var reset = new Button { Text = "RESET", FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(65, 43, 62), ForeColor = Color.White, Font = new Font("Segoe UI", 8, FontStyle.Bold), Size = new Size(90, 34), Location = new Point(ClientSize.Width - 260, ClientSize.Height - 49), Anchor = AnchorStyles.Bottom | AnchorStyles.Right };
+        reset.FlatAppearance.BorderSize = 0; reset.Click += (_, _) => ResetSettings();
+        Controls.Add(reset);
         var save = new Button { Text = "SAVE SETTINGS", FlatStyle = FlatStyle.Flat, BackColor = accent, ForeColor = Color.White, Font = new Font("Segoe UI", 9, FontStyle.Bold), Size = new Size(130, 34), Location = new Point(ClientSize.Width - 155, ClientSize.Height - 49), Anchor = AnchorStyles.Bottom | AnchorStyles.Right };
         save.FlatAppearance.BorderSize = 0; save.Click += (_, _) => SaveSettings();
         Controls.Add(save); save.BringToFront();
@@ -149,6 +152,26 @@ public sealed class MainForm : Form
         }
         catch (Exception ex) { if (showMessage) MessageBox.Show(ex.Message, "Save error"); }
     }
+    private void ResetSettings()
+    {
+        var answer = MessageBox.Show("Reset all switches, sliders and the test-scene hotkey to defaults?", "Reset settings", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (answer != DialogResult.Yes) return;
+
+        loadingSettings = true;
+        try
+        {
+            foreach (var cb in switches.Values) cb.Checked = false;
+            if (sliders.TryGetValue("Highlight opacity", out var opacity)) opacity.Value = 75;
+            if (sliders.TryGetValue("Label size", out var labelSize)) labelSize.Value = 12;
+            sceneHotkey = Keys.F6;
+            UpdateHotkeyLabels();
+        }
+        finally { loadingSettings = false; }
+
+        SaveSettings(false);
+        MessageBox.Show("All settings were restored to defaults.", "PurpleClient", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
     private void CycleSceneHotkey()
     {
         sceneHotkey = sceneHotkey == Keys.F6 ? Keys.F7 : sceneHotkey == Keys.F7 ? Keys.F8 : Keys.F6;
